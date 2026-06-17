@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>队员点数记录系统</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      background: #f0f4f8;
+      color: #1a202c;
+      min-height: 100vh;
+    }
+
+    header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 24px 32px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    }
+
+    header h1 { font-size: 1.6rem; font-weight: 700; }
+    header p { font-size: 0.9rem; opacity: 0.85; margin-top: 4px; }
+
+    main {
+      max-width: 900px;
+      margin: 32px auto;
+      padding: 0 16px;
+    }
+
+    /* Score cards */
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 16px;
+      padding: 24px;
+      text-align: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      border-top: 4px solid;
+    }
+
+    .card:nth-child(1) { border-color: #f56565; }
+    .card:nth-child(2) { border-color: #48bb78; }
+    .card:nth-child(3) { border-color: #4299e1; }
+
+    .card .name { font-size: 1.1rem; font-weight: 600; color: #4a5568; margin-bottom: 8px; }
+    .card .score { font-size: 2.8rem; font-weight: 800; }
+    .card:nth-child(1) .score { color: #f56565; }
+    .card:nth-child(2) .score { color: #48bb78; }
+    .card:nth-child(3) .score { color: #4299e1; }
+    .card .label { font-size: 0.8rem; color: #a0aec0; margin-top: 4px; }
+
+    /* Entry form */
+    .form-card {
+      background: white;
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      margin-bottom: 32px;
+    }
+
+    .form-card h2 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #2d3748;
+      margin-bottom: 20px;
+      padding-bottom: 12px;
+      border-bottom: 2px solid #e2e8f0;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+
+    label { font-size: 0.85rem; font-weight: 600; color: #4a5568; }
+
+    input[type="number"], input[type="date"], input[type="text"] {
+      padding: 10px 14px;
+      border: 2px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 1rem;
+      transition: border-color 0.2s;
+      width: 100%;
+    }
+
+    input:focus { outline: none; border-color: #667eea; }
+
+    .scores-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .score-input { position: relative; }
+    .score-input .player-name {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .score-input:nth-child(1) .player-name { color: #f56565; }
+    .score-input:nth-child(2) .player-name { color: #48bb78; }
+    .score-input:nth-child(3) .player-name { color: #4299e1; }
+
+    .total-hint {
+      text-align: center;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+
+    .total-hint.ok { background: #f0fff4; color: #276749; }
+    .total-hint.warn { background: #fff5f5; color: #c53030; }
+
+    .btn {
+      padding: 12px 28px;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      width: 100%;
+    }
+
+    .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    /* History */
+    .history-card {
+      background: white;
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+
+    .history-card h2 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #2d3748;
+      margin-bottom: 20px;
+      padding-bottom: 12px;
+      border-bottom: 2px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .btn-clear {
+      font-size: 0.8rem;
+      padding: 6px 14px;
+      background: #fff5f5;
+      color: #c53030;
+      border: 1px solid #fed7d7;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 500;
+      transition: all 0.2s;
+    }
+
+    .btn-clear:hover { background: #fed7d7; }
+
+    .empty-state {
+      text-align: center;
+      color: #a0aec0;
+      padding: 40px 0;
+      font-size: 0.95rem;
+    }
+
+    table { width: 100%; border-collapse: collapse; }
+
+    th {
+      text-align: left;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #718096;
+      padding: 10px 12px;
+      background: #f7fafc;
+      border-bottom: 2px solid #e2e8f0;
+    }
+
+    td {
+      padding: 14px 12px;
+      border-bottom: 1px solid #edf2f7;
+      font-size: 0.9rem;
+      vertical-align: middle;
+    }
+
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #f7fafc; }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-weight: 700;
+      font-size: 0.85rem;
+    }
+
+    .badge-ying { background: #fff5f5; color: #c53030; }
+    .badge-lu   { background: #f0fff4; color: #276749; }
+    .badge-jackie { background: #ebf8ff; color: #2b6cb0; }
+
+    .note-text { color: #718096; font-style: italic; font-size: 0.85rem; }
+
+    .cancelled {
+      opacity: 0.45;
+      text-decoration: line-through;
+    }
+
+    .tag-cancelled {
+      display: inline-block;
+      padding: 2px 8px;
+      background: #e2e8f0;
+      color: #718096;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      margin-left: 6px;
+    }
+
+    .btn-cancel {
+      padding: 5px 12px;
+      background: white;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      color: #718096;
+      transition: all 0.2s;
+    }
+
+    .btn-cancel:hover { border-color: #fc8181; color: #e53e3e; background: #fff5f5; }
+
+    .btn-cancel.cancelled-btn {
+      color: #a0aec0;
+      border-color: #e2e8f0;
+      cursor: not-allowed;
+    }
+
+    @media (max-width: 600px) {
+      .cards { grid-template-columns: 1fr; }
+      .form-row { grid-template-columns: 1fr; }
+      .scores-row { grid-template-columns: 1fr; }
+      table { font-size: 0.8rem; }
+      td, th { padding: 8px 6px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>队员点数记录系统</h1>
+  <p>Ying · Lu · Jackie &nbsp;|&nbsp; 每轮总分 120 点</p>
+</header>
+
+<main>
+  <!-- Score Summary Cards -->
+  <div class="cards">
+    <div class="card">
+      <div class="name">Ying</div>
+      <div class="score" id="score-ying">0</div>
+      <div class="label">累计点数</div>
+    </div>
+    <div class="card">
+      <div class="name">Lu</div>
+      <div class="score" id="score-lu">0</div>
+      <div class="label">累计点数</div>
+    </div>
+    <div class="card">
+      <div class="name">Jackie</div>
+      <div class="score" id="score-jackie">0</div>
+      <div class="label">累计点数</div>
+    </div>
+  </div>
+
+  <!-- Entry Form -->
+  <div class="form-card">
+    <h2>📝 新增记录</h2>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label for="entry-date">日期</label>
+        <input type="date" id="entry-date" />
+      </div>
+      <div class="form-group">
+        <label for="entry-note">备注（可选）</label>
+        <input type="text" id="entry-note" placeholder="例如：第3轮" maxlength="50" />
+      </div>
+    </div>
+
+    <div class="scores-row">
+      <div class="score-input">
+        <span class="player-name">Ying 点数</span>
+        <input type="number" id="score-input-ying" min="0" max="120" placeholder="0" oninput="updateTotal()" />
+      </div>
+      <div class="score-input">
+        <span class="player-name">Lu 点数</span>
+        <input type="number" id="score-input-lu" min="0" max="120" placeholder="0" oninput="updateTotal()" />
+      </div>
+      <div class="score-input">
+        <span class="player-name">Jackie 点数</span>
+        <input type="number" id="score-input-jackie" min="0" max="120" placeholder="0" oninput="updateTotal()" />
+      </div>
+    </div>
+
+    <div class="total-hint warn" id="total-hint">总计：0 / 120</div>
+
+    <button class="btn btn-primary" id="submit-btn" onclick="submitEntry()" disabled>提交记录</button>
+  </div>
+
+  <!-- History -->
+  <div class="history-card">
+    <h2>
+      📋 历史记录
+      <button class="btn-clear" onclick="confirmClear()">清空所有记录</button>
+    </h2>
+    <div id="history-container">
+      <div class="empty-state">暂无记录，请添加第一条记录。</div>
+    </div>
+  </div>
+</main>
+
+<script>
+  const STORAGE_KEY = 'points_tracker_v1';
+  const MEMBERS = ['ying', 'lu', 'jackie'];
+
+  function loadData() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    } catch { return []; }
+  }
+
+  function saveData(records) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  }
+
+  function getVal(id) {
+    return parseInt(document.getElementById(id).value) || 0;
+  }
+
+  function updateTotal() {
+    const total = getVal('score-input-ying') + getVal('score-input-lu') + getVal('score-input-jackie');
+    const hint = document.getElementById('total-hint');
+    const btn = document.getElementById('submit-btn');
+    hint.textContent = `总计：${total} / 120`;
+    if (total === 120) {
+      hint.className = 'total-hint ok';
+      btn.disabled = false;
+    } else {
+      hint.className = 'total-hint warn';
+      btn.disabled = true;
+    }
+  }
+
+  function submitEntry() {
+    const date = document.getElementById('entry-date').value;
+    if (!date) { alert('请选择日期'); return; }
+
+    const ying = getVal('score-input-ying');
+    const lu = getVal('score-input-lu');
+    const jackie = getVal('score-input-jackie');
+    if (ying + lu + jackie !== 120) return;
+
+    const records = loadData();
+    records.unshift({
+      id: Date.now(),
+      date,
+      note: document.getElementById('entry-note').value.trim(),
+      ying,
+      lu,
+      jackie,
+      cancelled: false
+    });
+    saveData(records);
+
+    // reset form
+    ['score-input-ying', 'score-input-lu', 'score-input-jackie'].forEach(id => {
+      document.getElementById(id).value = '';
+    });
+    document.getElementById('entry-note').value = '';
+    updateTotal();
+    render();
+  }
+
+  function cancelEntry(id) {
+    if (!confirm('确定要撤销这条记录吗？撤销后不会删除记录，但该记录的点数将不计入累计。')) return;
+    const records = loadData();
+    const rec = records.find(r => r.id === id);
+    if (rec) rec.cancelled = true;
+    saveData(records);
+    render();
+  }
+
+  function confirmClear() {
+    if (!confirm('确定要清空所有历史记录吗？此操作不可恢复。')) return;
+    saveData([]);
+    render();
+  }
+
+  function formatDate(dateStr) {
+    const [y, m, d] = dateStr.split('-');
+    return `${y}年${parseInt(m)}月${parseInt(d)}日`;
+  }
+
+  function render() {
+    const records = loadData();
+
+    // Compute cumulative scores (exclude cancelled)
+    const totals = { ying: 0, lu: 0, jackie: 0 };
+    records.forEach(r => {
+      if (!r.cancelled) {
+        totals.ying += r.ying;
+        totals.lu += r.lu;
+        totals.jackie += r.jackie;
+      }
+    });
+    document.getElementById('score-ying').textContent = totals.ying;
+    document.getElementById('score-lu').textContent = totals.lu;
+    document.getElementById('score-jackie').textContent = totals.jackie;
+
+    const container = document.getElementById('history-container');
+
+    if (records.length === 0) {
+      container.innerHTML = '<div class="empty-state">暂无记录，请添加第一条记录。</div>';
+      return;
+    }
+
+    let rows = records.map(r => `
+      <tr class="${r.cancelled ? 'cancelled' : ''}">
+        <td>${formatDate(r.date)}${r.cancelled ? '<span class="tag-cancelled">已撤销</span>' : ''}</td>
+        <td>${r.note ? `<span class="note-text">${r.note}</span>` : '—'}</td>
+        <td><span class="badge badge-ying">${r.ying}</span></td>
+        <td><span class="badge badge-lu">${r.lu}</span></td>
+        <td><span class="badge badge-jackie">${r.jackie}</span></td>
+        <td>
+          ${r.cancelled
+            ? '<button class="btn-cancel cancelled-btn" disabled>已撤销</button>'
+            : `<button class="btn-cancel" onclick="cancelEntry(${r.id})">撤销</button>`
+          }
+        </td>
+      </tr>
+    `).join('');
+
+    container.innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>日期</th>
+            <th>备注</th>
+            <th>Ying</th>
+            <th>Lu</th>
+            <th>Jackie</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    `;
+  }
+
+  // Set today's date as default
+  document.getElementById('entry-date').valueAsDate = new Date();
+
+  render();
+</script>
+</body>
+</html>
