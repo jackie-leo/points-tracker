@@ -24,13 +24,39 @@
     header h1 { font-size: 1.6rem; font-weight: 700; }
     header p { font-size: 0.9rem; opacity: 0.85; margin-top: 4px; }
 
+    .sync-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      margin-top: 8px;
+      opacity: 0.9;
+    }
+
+    .sync-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #68d391;
+    }
+
+    .sync-dot.syncing {
+      background: #f6e05e;
+      animation: pulse 1s infinite;
+    }
+
+    .sync-dot.error { background: #fc8181; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
     main {
       max-width: 900px;
       margin: 32px auto;
       padding: 0 16px;
     }
 
-    /* Score cards */
     .cards {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -58,7 +84,6 @@
     .card:nth-child(3) .score { color: #4299e1; }
     .card .label { font-size: 0.8rem; color: #a0aec0; margin-top: 4px; }
 
-    /* Entry form */
     .form-card {
       background: white;
       border-radius: 16px;
@@ -105,13 +130,13 @@
       margin-bottom: 16px;
     }
 
-    .score-input { position: relative; }
     .score-input .player-name {
       display: block;
       font-size: 0.85rem;
       font-weight: 600;
       margin-bottom: 6px;
     }
+
     .score-input:nth-child(1) .player-name { color: #f56565; }
     .score-input:nth-child(2) .player-name { color: #48bb78; }
     .score-input:nth-child(3) .player-name { color: #4299e1; }
@@ -125,7 +150,7 @@
       margin-bottom: 16px;
     }
 
-    .total-hint.ok { background: #f0fff4; color: #276749; }
+    .total-hint.ok   { background: #f0fff4; color: #276749; }
     .total-hint.warn { background: #fff5f5; color: #c53030; }
 
     .btn {
@@ -147,7 +172,6 @@
     .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
     .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
 
-    /* History */
     .history-card {
       background: white;
       border-radius: 16px;
@@ -188,6 +212,13 @@
       font-size: 0.95rem;
     }
 
+    .loading-state {
+      text-align: center;
+      color: #a0aec0;
+      padding: 40px 0;
+      font-size: 0.95rem;
+    }
+
     table { width: 100%; border-collapse: collapse; }
 
     th {
@@ -218,16 +249,13 @@
       font-size: 0.85rem;
     }
 
-    .badge-ying { background: #fff5f5; color: #c53030; }
-    .badge-lu   { background: #f0fff4; color: #276749; }
+    .badge-ying   { background: #fff5f5; color: #c53030; }
+    .badge-lu     { background: #f0fff4; color: #276749; }
     .badge-jackie { background: #ebf8ff; color: #2b6cb0; }
 
     .note-text { color: #718096; font-style: italic; font-size: 0.85rem; }
 
-    .cancelled {
-      opacity: 0.45;
-      text-decoration: line-through;
-    }
+    .cancelled { opacity: 0.45; text-decoration: line-through; }
 
     .tag-cancelled {
       display: inline-block;
@@ -273,10 +301,13 @@
 <header>
   <h1>队员点数记录系统</h1>
   <p>Ying · Lu · Jackie &nbsp;|&nbsp; 每轮总分 120 点</p>
+  <div class="sync-status">
+    <span class="sync-dot" id="sync-dot"></span>
+    <span id="sync-text">正在连接...</span>
+  </div>
 </header>
 
 <main>
-  <!-- Score Summary Cards -->
   <div class="cards">
     <div class="card">
       <div class="name">Ying</div>
@@ -295,10 +326,8 @@
     </div>
   </div>
 
-  <!-- Entry Form -->
   <div class="form-card">
     <h2>📝 新增记录</h2>
-
     <div class="form-row">
       <div class="form-group">
         <label for="entry-date">日期</label>
@@ -309,7 +338,6 @@
         <input type="text" id="entry-note" placeholder="例如：第3轮" maxlength="50" />
       </div>
     </div>
-
     <div class="scores-row">
       <div class="score-input">
         <span class="player-name">Ying 点数</span>
@@ -324,36 +352,74 @@
         <input type="number" id="score-input-jackie" min="0" max="120" placeholder="0" oninput="updateTotal()" />
       </div>
     </div>
-
     <div class="total-hint warn" id="total-hint">总计：0 / 120</div>
-
     <button class="btn btn-primary" id="submit-btn" onclick="submitEntry()" disabled>提交记录</button>
   </div>
 
-  <!-- History -->
   <div class="history-card">
     <h2>
       📋 历史记录
       <button class="btn-clear" onclick="confirmClear()">清空所有记录</button>
     </h2>
     <div id="history-container">
-      <div class="empty-state">暂无记录，请添加第一条记录。</div>
+      <div class="loading-state">正在加载数据...</div>
     </div>
   </div>
 </main>
 
 <script>
-  const STORAGE_KEY = 'points_tracker_v1';
-  const MEMBERS = ['ying', 'lu', 'jackie'];
+  const BIN_ID  = '6a321234f5f4af5e29ff3ebd';
+  const API_KEY = '$2a$10$156gEMt2i8aReNXKslUkIeT/XPa2sF3p2ExH9I6ERUnGtkveSPUYa';
+  const BASE    = 'https://api.jsonbin.io/v3/b';
 
-  function loadData() {
-    try {
-      return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
-    } catch { return []; }
+  let records = [];
+  let isSaving = false;
+
+  function setSyncStatus(state, text) {
+    const dot  = document.getElementById('sync-dot');
+    const span = document.getElementById('sync-text');
+    dot.className  = 'sync-dot' + (state === 'syncing' ? ' syncing' : state === 'error' ? ' error' : '');
+    span.textContent = text;
   }
 
-  function saveData(records) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  async function fetchRecords() {
+    setSyncStatus('syncing', '正在同步...');
+    try {
+      const res = await fetch(`${BASE}/${BIN_ID}/latest`, {
+        headers: { 'X-Master-Key': API_KEY }
+      });
+      if (!res.ok) throw new Error(res.status);
+      const data = await res.json();
+      records = data.record.records || [];
+      setSyncStatus('ok', '已同步');
+      render();
+    } catch (e) {
+      setSyncStatus('error', '同步失败，使用本地数据');
+      const local = localStorage.getItem('points_tracker_v1');
+      records = local ? JSON.parse(local) : [];
+      render();
+    }
+  }
+
+  async function pushRecords() {
+    isSaving = true;
+    setSyncStatus('syncing', '正在保存...');
+    localStorage.setItem('points_tracker_v1', JSON.stringify(records));
+    try {
+      const res = await fetch(`${BASE}/${BIN_ID}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Master-Key': API_KEY
+        },
+        body: JSON.stringify({ records })
+      });
+      if (!res.ok) throw new Error(res.status);
+      setSyncStatus('ok', '已同步');
+    } catch (e) {
+      setSyncStatus('error', '云端保存失败，已保存本地');
+    }
+    isSaving = false;
   }
 
   function getVal(id) {
@@ -363,7 +429,7 @@
   function updateTotal() {
     const total = getVal('score-input-ying') + getVal('score-input-lu') + getVal('score-input-jackie');
     const hint = document.getElementById('total-hint');
-    const btn = document.getElementById('submit-btn');
+    const btn  = document.getElementById('submit-btn');
     hint.textContent = `总计：${total} / 120`;
     if (total === 120) {
       hint.className = 'total-hint ok';
@@ -374,49 +440,44 @@
     }
   }
 
-  function submitEntry() {
+  async function submitEntry() {
     const date = document.getElementById('entry-date').value;
     if (!date) { alert('请选择日期'); return; }
-
-    const ying = getVal('score-input-ying');
-    const lu = getVal('score-input-lu');
+    const ying   = getVal('score-input-ying');
+    const lu     = getVal('score-input-lu');
     const jackie = getVal('score-input-jackie');
     if (ying + lu + jackie !== 120) return;
 
-    const records = loadData();
     records.unshift({
-      id: Date.now(),
+      id: new Date().getTime(),
       date,
       note: document.getElementById('entry-note').value.trim(),
-      ying,
-      lu,
-      jackie,
+      ying, lu, jackie,
       cancelled: false
     });
-    saveData(records);
 
-    // reset form
-    ['score-input-ying', 'score-input-lu', 'score-input-jackie'].forEach(id => {
+    ['score-input-ying','score-input-lu','score-input-jackie'].forEach(id => {
       document.getElementById(id).value = '';
     });
     document.getElementById('entry-note').value = '';
     updateTotal();
     render();
+    await pushRecords();
   }
 
-  function cancelEntry(id) {
+  async function cancelEntry(id) {
     if (!confirm('确定要撤销这条记录吗？撤销后不会删除记录，但该记录的点数将不计入累计。')) return;
-    const records = loadData();
     const rec = records.find(r => r.id === id);
     if (rec) rec.cancelled = true;
-    saveData(records);
     render();
+    await pushRecords();
   }
 
-  function confirmClear() {
+  async function confirmClear() {
     if (!confirm('确定要清空所有历史记录吗？此操作不可恢复。')) return;
-    saveData([]);
+    records = [];
     render();
+    await pushRecords();
   }
 
   function formatDate(dateStr) {
@@ -425,29 +486,25 @@
   }
 
   function render() {
-    const records = loadData();
-
-    // Compute cumulative scores (exclude cancelled)
     const totals = { ying: 0, lu: 0, jackie: 0 };
     records.forEach(r => {
       if (!r.cancelled) {
-        totals.ying += r.ying;
-        totals.lu += r.lu;
+        totals.ying   += r.ying;
+        totals.lu     += r.lu;
         totals.jackie += r.jackie;
       }
     });
-    document.getElementById('score-ying').textContent = totals.ying;
-    document.getElementById('score-lu').textContent = totals.lu;
+    document.getElementById('score-ying').textContent   = totals.ying;
+    document.getElementById('score-lu').textContent     = totals.lu;
     document.getElementById('score-jackie').textContent = totals.jackie;
 
     const container = document.getElementById('history-container');
-
     if (records.length === 0) {
       container.innerHTML = '<div class="empty-state">暂无记录，请添加第一条记录。</div>';
       return;
     }
 
-    let rows = records.map(r => `
+    const rows = records.map(r => `
       <tr class="${r.cancelled ? 'cancelled' : ''}">
         <td>${formatDate(r.date)}${r.cancelled ? '<span class="tag-cancelled">已撤销</span>' : ''}</td>
         <td>${r.note ? `<span class="note-text">${r.note}</span>` : '—'}</td>
@@ -457,8 +514,7 @@
         <td>
           ${r.cancelled
             ? '<button class="btn-cancel cancelled-btn" disabled>已撤销</button>'
-            : `<button class="btn-cancel" onclick="cancelEntry(${r.id})">撤销</button>`
-          }
+            : `<button class="btn-cancel" onclick="cancelEntry(${r.id})">撤销</button>`}
         </td>
       </tr>
     `).join('');
@@ -467,12 +523,7 @@
       <table>
         <thead>
           <tr>
-            <th>日期</th>
-            <th>备注</th>
-            <th>Ying</th>
-            <th>Lu</th>
-            <th>Jackie</th>
-            <th>操作</th>
+            <th>日期</th><th>备注</th><th>Ying</th><th>Lu</th><th>Jackie</th><th>操作</th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
@@ -480,10 +531,8 @@
     `;
   }
 
-  // Set today's date as default
   document.getElementById('entry-date').valueAsDate = new Date();
-
-  render();
+  fetchRecords();
 </script>
 </body>
 </html>
