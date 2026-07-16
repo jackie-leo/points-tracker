@@ -294,13 +294,36 @@
       table { font-size: 0.8rem; }
       td, th { padding: 8px 6px; }
     }
+
+    .chart-card {
+      background: white;
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      margin-bottom: 32px;
+    }
+
+    .chart-card h2 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #2d3748;
+      margin-bottom: 20px;
+      padding-bottom: 12px;
+      border-bottom: 2px solid #e2e8f0;
+    }
+
+    .chart-wrap { position: relative; height: 280px; }
   </style>
+<script
+  src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"
+  integrity="sha384-vsrfeLOOY6KuIYKDlmVH5UiBmgIdB1oEf7p01YgWHuqmOHfZr374+odEv96n9tNC"
+  crossorigin="anonymous"></script>
 </head>
 <body>
 
 <header>
   <h1>队员点数记录系统</h1>
-  <p>Ying · Lu · Jackie &nbsp;|&nbsp; 每轮总分 120 点</p>
+  <p>Ying · Lu · Jackie &nbsp;|&nbsp; 每轮总分 150 点</p>
   <div class="sync-status">
     <span class="sync-dot" id="sync-dot"></span>
     <span id="sync-text">正在连接...</span>
@@ -326,6 +349,14 @@
     </div>
   </div>
 
+
+  <div class="chart-card">
+    <h2>📈 积分成长趋势</h2>
+    <div class="chart-wrap">
+      <canvas id="growth-chart"></canvas>
+    </div>
+  </div>
+
   <div class="form-card">
     <h2>📝 新增记录</h2>
     <div class="form-row">
@@ -341,18 +372,18 @@
     <div class="scores-row">
       <div class="score-input">
         <span class="player-name">Ying 点数</span>
-        <input type="number" id="score-input-ying" min="0" max="120" placeholder="0" oninput="updateTotal()" />
+        <input type="number" id="score-input-ying" min="0" max="150" placeholder="0" oninput="updateTotal()" />
       </div>
       <div class="score-input">
         <span class="player-name">Lu 点数</span>
-        <input type="number" id="score-input-lu" min="0" max="120" placeholder="0" oninput="updateTotal()" />
+        <input type="number" id="score-input-lu" min="0" max="150" placeholder="0" oninput="updateTotal()" />
       </div>
       <div class="score-input">
         <span class="player-name">Jackie 点数</span>
-        <input type="number" id="score-input-jackie" min="0" max="120" placeholder="0" oninput="updateTotal()" />
+        <input type="number" id="score-input-jackie" min="0" max="150" placeholder="0" oninput="updateTotal()" />
       </div>
     </div>
-    <div class="total-hint warn" id="total-hint">总计：0 / 120</div>
+    <div class="total-hint warn" id="total-hint">总计：0 / 150</div>
     <button class="btn btn-primary" id="submit-btn" onclick="submitEntry()" disabled>提交记录</button>
   </div>
 
@@ -430,8 +461,8 @@
     const total = getVal('score-input-ying') + getVal('score-input-lu') + getVal('score-input-jackie');
     const hint = document.getElementById('total-hint');
     const btn  = document.getElementById('submit-btn');
-    hint.textContent = `总计：${total} / 120`;
-    if (total === 120) {
+    hint.textContent = `总计：${total} / 150`;
+    if (total === 150) {
       hint.className = 'total-hint ok';
       btn.disabled = false;
     } else {
@@ -446,7 +477,7 @@
     const ying   = getVal('score-input-ying');
     const lu     = getVal('score-input-lu');
     const jackie = getVal('score-input-jackie');
-    if (ying + lu + jackie !== 120) return;
+    if (ying + lu + jackie !== 150) return;
 
     records.unshift({
       id: new Date().getTime(),
@@ -500,6 +531,7 @@
 
     const container = document.getElementById('history-container');
     if (records.length === 0) {
+      renderChart();
       container.innerHTML = '<div class="empty-state">暂无记录，请添加第一条记录。</div>';
       return;
     }
@@ -519,6 +551,8 @@
       </tr>
     `).join('');
 
+    renderChart();
+
     container.innerHTML = `
       <table>
         <thead>
@@ -529,6 +563,47 @@
         <tbody>${rows}</tbody>
       </table>
     `;
+  }
+
+
+  let chartInstance = null;
+
+  function renderChart() {
+    const active = [...records].reverse().filter(r => !r.cancelled);
+    if (active.length === 0) {
+      if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+      return;
+    }
+    const labels = active.map((r, i) => r.note || ('第' + (i + 1) + '轮'));
+    let cumYing = 0, cumLu = 0, cumJackie = 0;
+    const dataYing = [], dataLu = [], dataJackie = [];
+    active.forEach(r => {
+      cumYing   += r.ying;   dataYing.push(cumYing);
+      cumLu     += r.lu;     dataLu.push(cumLu);
+      cumJackie += r.jackie; dataJackie.push(cumJackie);
+    });
+    const ctx = document.getElementById('growth-chart').getContext('2d');
+    if (chartInstance) chartInstance.destroy();
+    chartInstance = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Ying',   data: dataYing,   borderColor: '#f56565', backgroundColor: 'rgba(245,101,101,0.1)', tension: 0.3, fill: true, pointRadius: 4 },
+          { label: 'Lu',     data: dataLu,     borderColor: '#48bb78', backgroundColor: 'rgba(72,187,120,0.1)',  tension: 0.3, fill: true, pointRadius: 4 },
+          { label: 'Jackie', data: dataJackie, borderColor: '#4299e1', backgroundColor: 'rgba(66,153,225,0.1)',  tension: 0.3, fill: true, pointRadius: 4 },
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: 'top' } },
+        scales: {
+          x: { grid: { color: '#edf2f7' } },
+          y: { beginAtZero: true, grid: { color: '#edf2f7' } }
+        }
+      }
+    });
   }
 
   document.getElementById('entry-date').valueAsDate = new Date();
